@@ -1,6 +1,7 @@
 (() => {
   const state = {
     step: 1,
+    user: null,
     dashboards: [],
     dashboard: null,
     filtersMeta: [],
@@ -44,9 +45,11 @@
   }
 
   async function api(path, options = {}) {
+    const { headers: optHeaders, ...rest } = options;
     const res = await fetch(path, {
-      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-      ...options,
+      ...rest,
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...(optHeaders || {}) },
     });
     let data = null;
     const text = await res.text();
@@ -64,9 +67,87 @@
       const err = new Error(msg || `Ошибка ${res.status}`);
       err.status = res.status;
       err.payload = detail;
+      if (res.status === 401 && !path.startsWith("/api/auth/")) {
+        showLogin();
+      }
       throw err;
     }
     return data;
+  }
+
+  function showLogin() {
+    state.user = null;
+    document.body.classList.remove("is-logged-in");
+    const login = $("#login-screen");
+    const app = $("#app-shell");
+    if (login) {
+      login.hidden = false;
+      login.removeAttribute("hidden");
+    }
+    if (app) app.hidden = true;
+    const bar = $("#user-bar");
+    if (bar) bar.hidden = true;
+  }
+
+  function showApp(user) {
+    state.user = user;
+    document.body.classList.add("is-logged-in");
+    const login = $("#login-screen");
+    const app = $("#app-shell");
+    if (login) login.hidden = true;
+    if (app) {
+      app.hidden = false;
+      app.removeAttribute("hidden");
+    }
+    $("#user-bar").hidden = false;
+    $("#user-name").textContent = user.username || "";
+    const connectTab = $("#tab-connect");
+    if (connectTab) connectTab.hidden = false;
+  }
+
+  async function enterAppAfterLogin(user) {
+    showApp(user);
+    setTab("export");
+    setStep(1);
+    const root = $("#dashboard-grid");
+    const errBox = $("#dashboards-error");
+    if (errBox) {
+      errBox.hidden = true;
+      errBox.textContent = "";
+    }
+    if (root) {
+      root.innerHTML =
+        '<div class="skeleton-grid" aria-hidden="true"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>';
+    }
+    try {
+      await reloadDashboards();
+    } catch (e) {
+      if (errBox) {
+        errBox.hidden = false;
+        errBox.textContent = `Не удалось загрузить отчёты: ${e.message}`;
+      }
+      if (root) root.innerHTML = "";
+    }
+  }
+
+  async function doLogin(username, password) {
+    const data = await api("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    });
+    return data.user;
+  }
+
+  async function doLogout() {
+    try {
+      await api("/api/auth/logout", { method: "POST", body: "{}" });
+    } catch {
+      /* ignore */
+    }
+    state.user = null;
+    state.dashboards = [];
+    state.dashboard = null;
+    showLogin();
   }
 
   function setTab(name) {
@@ -83,8 +164,9 @@
 
   function setStep(n) {
     state.step = n;
-    $$(".panel").forEach((p) => {
+    $$("[id^='step-']").forEach((p) => {
       const id = Number(p.id.replace("step-", ""));
+      if (!Number.isFinite(id)) return;
       p.hidden = id !== n;
     });
     $$(".step").forEach((btn) => {
@@ -115,7 +197,7 @@
   function renderDashboards() {
     const root = $("#dashboard-grid");
     if (!state.dashboards.length) {
-      root.innerHTML = `<p class="ms-empty">Нет подключённых отчётов. Обратитесь к администратору.</p>`;
+      root.innerHTML = `<p class="ms-empty">Нет доступных отчётов. Либо они не подключены, либо у вашей учётки Superset нет доступа к соответствующим дашбордам.</p>`;
       return;
     }
     root.innerHTML = state.dashboards
@@ -617,6 +699,38 @@
     $("#btn-refresh-preview").addEventListener("click", loadPreview);
     $("#btn-download").addEventListener("click", downloadFull);
     $("#connect-form")?.addEventListener("submit", onConnectSubmit);
+    $("#btn-logout")?.addEventListener("click", async () => {
+      await doLogout();
+      toast("Вы вышли");
+    });
+    $("#login-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const err = $("#login-error");
+      const btn = $("#btn-login");
+      err.hidden = true;
+      btn.disabled = true;
+      btn.textContent = "Вход…";
+      try {
+        const user = await doLogin(
+          $("#login-username").value.trim(),
+          $("#login-password").value
+        );
+        $("#login-password").value = "";
+        state.dashboard = null;
+        state.exportId = null;
+        state.preview = null;
+        state.filterValues = {};
+        state.filtersMeta = [];
+        await enterAppAfterLogin(user);
+      } catch (ex) {
+        showLogin();
+        err.hidden = false;
+        err.textContent = ex.message || "Не удалось войти";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Войти";
+      }
+    });
   }
 
   async function onConnectSubmit(e) {
@@ -689,11 +803,14 @@
   async function boot() {
     bindGlobal();
     try {
-      await reloadDashboards();
+      const user = await api("/api/auth/me");
+      await enterAppAfterLogin(user);
     } catch (e) {
-      $("#dashboards-error").hidden = false;
-      $("#dashboards-error").textContent = `Не удалось загрузить список отчётов: ${e.message}`;
-      $("#dashboard-grid").innerHTML = "";
+      showLogin();
+      if (e.status && e.status !== 401) {
+        $("#login-error").hidden = false;
+        $("#login-error").textContent = e.message;
+      }
     }
   }
 

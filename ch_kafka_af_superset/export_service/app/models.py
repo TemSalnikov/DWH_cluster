@@ -117,6 +117,11 @@ class ConnectDashboardRequest(BaseModel):
     overwrite: bool = False
 
 
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1)
+    password: str = Field(min_length=1)
+
+
 class JobStatus(BaseModel):
     job_id: str
     status: Literal["pending", "running", "done", "failed"]

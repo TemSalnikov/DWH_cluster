@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     csv_delimiter: str = ";"
     dry_run: bool = False
 
+    # Auth (Superset login). Comma-separated usernames that may connect new reports.
+    auth_admin_usernames: str = "admin"
+    auth_session_ttl_seconds: int = 60 * 60 * 8
+    # How often to re-check dashboard ACL against Superset (near real-time).
+    auth_acl_cache_seconds: int = 30
+
     @property
     def root_dir(self) -> Path:
         return Path(__file__).resolve().parent.parent

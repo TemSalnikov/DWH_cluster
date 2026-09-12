@@ -59,6 +59,85 @@ a {
   padding: 1.5rem 0 3rem;
 }
 
+.login-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+}
+
+body.is-logged-in #login-screen {
+  display: none !important;
+}
+
+body:not(.is-logged-in) #app-shell {
+  display: none !important;
+}
+
+.login-card {
+  width: min(420px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.75rem 1.6rem 1.5rem;
+}
+
+.login-logo {
+  display: block;
+  height: 48px;
+  width: auto;
+  margin-bottom: 1rem;
+}
+
+.login-card h1 {
+  margin: 0 0 0.35rem;
+  font-family: var(--serif);
+  font-size: 1.65rem;
+}
+
+.login-lead {
+  margin: 0 0 1.25rem;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.login-form {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.btn-login {
+  width: 100%;
+  margin-top: 0.25rem;
+}
+
+.top-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+  margin-left: auto;
+}
+
+.user-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.user-name {
+  font-weight: 700;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+
+.btn-sm {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.88rem;
+}
+
+
 .top {
   display: flex;
   flex-direction: column;
@@ -179,11 +258,14 @@ a {
   font-weight: 700;
 }
 
-.field input[type="text"] {
+.field input[type="text"],
+.field input[type="password"] {
   border: 1px solid var(--line-strong);
   border-radius: 10px;
   padding: 0.7rem 0.85rem;
   background: #fff;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .check {

@@ -1,16 +1,35 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from .auth import (
+    clear_session_cookie,
+    create_session,
+    destroy_session,
+    get_optional_session,
+    public_user_info,
+    require_dashboard_access,
+    require_user,
+    set_session_cookie,
+    user_can_access_dashboard,
+    UserSession,
+)
 from .clickhouse import ClickHouseExporter
 from .config import settings
 from .filters import FilterCompileError, build_export_sql
 from .jobs import ExportService
-from .models import ConnectDashboardRequest, ExportRequest, JobStatus, PreviewRequest
+from .models import (
+    ConnectDashboardRequest,
+    ExportRequest,
+    JobStatus,
+    LoginRequest,
+    PreviewRequest,
+)
 from .registry import ManifestRegistry
 from .sync import sync_dashboard
 
@@ -20,7 +39,20 @@ ch = ClickHouseExporter()
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
-app = FastAPI(title="Выгрузка отчётов", version="0.2.0")
+app = FastAPI(title="Выгрузка отчётов", version="0.3.0")
+
+
+def _manifest_or_404(dashboard_id: str):
+    try:
+        return registry.get(dashboard_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+def _require_manifest_access(user: UserSession, dashboard_id: str):
+    m = _manifest_or_404(dashboard_id)
+    require_dashboard_access(user, m.superset.dashboard_id)
+    return m
 
 
 @app.get("/health")
@@ -28,11 +60,36 @@ def health() -> dict[str, str]:
     return {"status": "ok", "dry_run": str(settings.dry_run).lower()}
 
 
+@app.post("/api/auth/login")
+def auth_login(req: LoginRequest, response: Response) -> dict:
+    session = create_session(req.username, req.password)
+    set_session_cookie(response, session)
+    return {"ok": True, "user": public_user_info(session)}
+
+
+@app.post("/api/auth/logout")
+def auth_logout(
+    response: Response,
+    session: Annotated[UserSession | None, Depends(get_optional_session)],
+) -> dict:
+    if session:
+        destroy_session(session.session_id)
+    clear_session_cookie(response)
+    return {"ok": True}
+
+
+@app.get("/api/auth/me")
+def auth_me(user: Annotated[UserSession, Depends(require_user)]) -> dict:
+    return public_user_info(user)
+
+
 @app.get("/api/dashboards")
 @app.get("/dashboards")
-def list_dashboards() -> dict:
+def list_dashboards(user: Annotated[UserSession, Depends(require_user)]) -> dict:
     items = []
     for m in registry.all():
+        if not user_can_access_dashboard(user, m.superset.dashboard_id):
+            continue
         exports = []
         for e in m.exports:
             exports.append(
@@ -68,21 +125,21 @@ def _export_hint(mode: str) -> str:
 
 @app.get("/api/dashboards/{dashboard_id}")
 @app.get("/dashboards/{dashboard_id}")
-def get_dashboard(dashboard_id: str) -> dict:
-    try:
-        m = registry.get(dashboard_id)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+def get_dashboard(
+    dashboard_id: str,
+    user: Annotated[UserSession, Depends(require_user)],
+) -> dict:
+    m = _require_manifest_access(user, dashboard_id)
     return m.model_dump()
 
 
 @app.get("/api/dashboards/{dashboard_id}/filters")
 @app.get("/dashboards/{dashboard_id}/filters")
-def get_filters(dashboard_id: str) -> dict:
-    try:
-        m = registry.get(dashboard_id)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+def get_filters(
+    dashboard_id: str,
+    user: Annotated[UserSession, Depends(require_user)],
+) -> dict:
+    m = _require_manifest_access(user, dashboard_id)
 
     result = []
     for f in m.filters:
@@ -113,12 +170,13 @@ def get_filters(dashboard_id: str) -> dict:
 def search_filter_values(
     dashboard_id: str,
     filter_id: str,
+    user: Annotated[UserSession, Depends(require_user)],
     q: str = "",
     limit: int = 80,
 ) -> dict:
     """Search dimension values (used by lazy multi-select filters)."""
+    m = _require_manifest_access(user, dashboard_id)
     try:
-        m = registry.get(dashboard_id)
         fdef = m.filter_by_id(filter_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -150,7 +208,10 @@ def search_filter_values(
 
 @app.post("/api/manifests/connect")
 @app.post("/manifests/connect")
-def connect_dashboard(req: ConnectDashboardRequest) -> dict:
+def connect_dashboard(
+    req: ConnectDashboardRequest,
+    _user: Annotated[UserSession, Depends(require_user)],
+) -> dict:
     """Create/update a YAML manifest from a Superset dashboard."""
     import re
 
@@ -169,7 +230,6 @@ def connect_dashboard(req: ConnectDashboardRequest) -> dict:
     if dash_id is None:
         raise HTTPException(status_code=400, detail="Укажите id дашборда или ссылку из Superset")
 
-    # Resolve output path (preview id first without write if conflict)
     try:
         draft = sync_dashboard(
             dash_id,
@@ -232,7 +292,11 @@ def connect_dashboard(req: ConnectDashboardRequest) -> dict:
 
 @app.post("/api/exports", response_model=JobStatus)
 @app.post("/exports", response_model=JobStatus)
-def create_export(req: ExportRequest) -> JobStatus:
+def create_export(
+    req: ExportRequest,
+    user: Annotated[UserSession, Depends(require_user)],
+) -> JobStatus:
+    _require_manifest_access(user, req.dashboard_id)
     try:
         return exporter.create_job(req)
     except KeyError as exc:
@@ -243,20 +307,29 @@ def create_export(req: ExportRequest) -> JobStatus:
 
 @app.get("/api/exports/{job_id}", response_model=JobStatus)
 @app.get("/exports/{job_id}", response_model=JobStatus)
-def get_export(job_id: str) -> JobStatus:
+def get_export(
+    job_id: str,
+    user: Annotated[UserSession, Depends(require_user)],
+) -> JobStatus:
     try:
-        return exporter.get_job(job_id)
+        job = exporter.get_job(job_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=f"job '{job_id}' not found") from exc
+    _require_manifest_access(user, job.dashboard_id)
+    return job
 
 
 @app.get("/api/exports/{job_id}/download")
 @app.get("/exports/{job_id}/download")
-def download_export(job_id: str):
+def download_export(
+    job_id: str,
+    user: Annotated[UserSession, Depends(require_user)],
+):
     try:
         job = exporter.get_job(job_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    _require_manifest_access(user, job.dashboard_id)
     if job.status != "done" or not job.file_name:
         raise HTTPException(status_code=409, detail=f"job status={job.status}")
     path = exporter.file_path(job)
@@ -267,9 +340,12 @@ def download_export(job_id: str):
 
 @app.post("/api/exports/preview")
 @app.post("/exports/preview")
-def preview_data(req: PreviewRequest) -> dict:
+def preview_data(
+    req: PreviewRequest,
+    user: Annotated[UserSession, Depends(require_user)],
+) -> dict:
     try:
-        m = registry.get(req.dashboard_id)
+        m = _require_manifest_access(user, req.dashboard_id)
         export = m.export_by_id(req.export_id)
         preview_export = export
         note = None
@@ -294,6 +370,8 @@ def preview_data(req: PreviewRequest) -> dict:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except FilterCompileError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except HTTPException:
+        raise
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(
             status_code=502,
@@ -303,9 +381,12 @@ def preview_data(req: PreviewRequest) -> dict:
 
 @app.post("/api/exports/preview-sql")
 @app.post("/exports/preview-sql")
-def preview_sql(req: ExportRequest) -> dict:
+def preview_sql(
+    req: ExportRequest,
+    user: Annotated[UserSession, Depends(require_user)],
+) -> dict:
     try:
-        m = registry.get(req.dashboard_id)
+        m = _require_manifest_access(user, req.dashboard_id)
         export = m.export_by_id(req.export_id)
         if export.mode == "bundle":
             parts = []
