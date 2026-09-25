@@ -1,2 +1,0 @@
-Airflow worker:
-    pip install xlrd
