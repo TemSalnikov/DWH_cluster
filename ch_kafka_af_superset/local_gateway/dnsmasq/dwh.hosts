@@ -1,0 +1,25 @@
+# A-записи для существующего DNS-сервера (не Docker).
+# Добавьте эти имена в зону works.altayvitamin.ru на вашем DNS.
+#
+# HTTP UI: nginx :80 на .225/.226 → URL без порта.
+# TCP: то же имя + исходный порт (native CH, Kafka, Postgres…).
+
+# --- 192.168.14.225 (docker-compose_af.yml) ---
+192.168.14.225  airflow.works.altayvitamin.ru
+192.168.14.225  flower.works.altayvitamin.ru
+192.168.14.225  grafana.works.altayvitamin.ru
+192.168.14.225  prometheus.works.altayvitamin.ru
+192.168.14.225  export.works.altayvitamin.ru
+192.168.14.225  superset2.works.altayvitamin.ru
+192.168.14.225  statsd.works.altayvitamin.ru
+192.168.14.225  postgres.works.altayvitamin.ru
+192.168.14.225  redis.works.altayvitamin.ru
+
+# --- 192.168.14.226 (docker-compose_cluster.yml) ---
+192.168.14.226  clickhouse.works.altayvitamin.ru
+192.168.14.226  clickhouse-metrics.works.altayvitamin.ru
+192.168.14.226  kafka1.works.altayvitamin.ru
+192.168.14.226  kafka2.works.altayvitamin.ru
+192.168.14.226  kafka3.works.altayvitamin.ru
+192.168.14.226  kafka-ui.works.altayvitamin.ru
+192.168.14.226  superset.works.altayvitamin.ru

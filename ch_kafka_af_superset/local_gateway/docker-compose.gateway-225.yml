@@ -1,0 +1,15 @@
+# Только nginx reverse proxy на .225 — НЕ трогает docker-compose_af.yml
+# DNS — ваш внешний сервер; эталон записей: dnsmasq/dwh.hosts
+#
+# Запуск:
+#   cd local_gateway
+#   docker compose -f docker-compose.gateway-225.yml up -d
+
+services:
+  nginx-gateway:
+    image: nginx:1.27-alpine
+    container_name: dwh-nginx-gateway-225
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./nginx/nginx-225.conf:/etc/nginx/nginx.conf:ro
