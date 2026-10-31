@@ -1,0 +1,126 @@
+/* Pivot: 3 колонки слева + шапка сверху (Индекс, % / Месяц / подписи строк) */
+.pvtTable {
+    --c1: 85px;   /* Владелец АС */
+    --c2: 116px;  /* Наименование АС */
+    --c-mera: 55px; /* ширина колонки Мера/Месяц — уточните при необходимости */
+    --c3: calc(var(--c1) + var(--c2)); /* left для Мера/Месяц */
+    --c4: calc(var(--c3) + var(--c-mera)); /* left для «Индекс, %» */
+    /* высоты строк шапки — подправьте, если наезд/щель */
+    --h1: 25px; /* строка «Мера» / «Индекс, %» */
+    --h2: 25px; /* строка «Месяц» / даты */
+  }
+  
+  /* thead целиком не трогаем — sticky на каждой th (совместимо с left) */
+  .pvtTable thead {
+    position: static !important;
+  }
+  
+  /* ===== вертикальное закрепление шапки ===== */
+  
+  /* 1-я строка: Мера + Индекс, % */
+  .pvtTable thead tr:nth-child(1) > th {
+    position: sticky;
+    top: 0;
+    z-index: 7;
+    background: #fff !important;
+  }
+  
+  /* 2-я строка: Месяц + даты */
+  .pvtTable thead tr:nth-child(2) > th {
+    position: sticky;
+    top: var(--h1);
+    z-index: 7;
+    background: #fff !important;
+  }
+  
+  /*
+    «Индекс, %» — th с colspan на все месяцы: sticky+left в Chrome не работает.
+    Прячем исходный текст и рисуем копию справа от закреплённой «Мера».
+  */
+  .pvtTable thead tr:nth-child(1) > th.pvtAxisLabel + th.pvtColLabel {
+    color: transparent !important;
+    left: auto !important;
+    z-index: 1 !important;
+    box-shadow: none !important;
+  }
+  
+  .pvtTable thead tr:nth-child(1) > th.pvtAxisLabel {
+    position: sticky !important;
+    left: var(--c3) !important;
+    z-index: 10 !important;
+    overflow: visible !important;
+  }
+  
+  .pvtTable thead tr:nth-child(1) > th.pvtAxisLabel::after {
+    content: "Индекс, %";
+    position: absolute;
+    left: 100%;
+    top: 0;
+    height: 100%;
+    padding: 0 8px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    background: #fff;
+    color: #3c4043;
+    border-left: 1px solid #e0e0e0;
+    box-shadow: 0px 0 0px rgba(0, 0, 0, 0.08);
+    pointer-events: none;
+  }
+  
+  /* 3-я строка: Владелец АС / Наименование АС */
+  .pvtTable thead tr:nth-child(3) > th {
+    position: sticky;
+    top: calc(var(--h1) + var(--h2));
+    z-index: 7;
+    background: #fff !important;
+  }
+  
+  /* ===== горизонтальное закрепление ===== */
+  
+  .pvtTable thead tr:first-child > th:first-child[colspan] {
+    left: 0;
+    z-index: 9;
+  }
+  
+  .pvtTable thead tr:last-child th.pvtAxisLabel:nth-child(1) {
+    left: 0;
+    z-index: 9;
+  }
+  .pvtTable thead tr:last-child th.pvtAxisLabel:nth-child(2) {
+    left: var(--c1);
+    z-index: 9;
+  }
+  
+  .pvtTable thead tr:not(:last-child) > th.pvtAxisLabel,
+  .pvtTable thead tr:last-child > th.pvtTotalLabel {
+    left: var(--c3);
+    z-index: 9;
+    box-shadow: 2px 0 4px rgba(0, 0, 0, 0.08);
+  }
+  
+  /* ===== тело таблицы: 3 колонки слева ===== */
+  
+  .pvtTable tbody th.pvtRowLabel[rowspan]:not([rowspan="1"]) {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: #eaf2ff !important;
+  }
+  
+  .pvtTable tbody tr th.pvtRowLabel:first-child:not(:only-of-type) {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: #eaf2ff !important;
+  }
+  
+  .pvtTable tbody tr th.pvtRowLabel:nth-child(2),
+  .pvtTable tbody tr th.pvtRowLabel:only-of-type {
+    position: sticky;
+    left: var(--c1);
+    z-index: 2;
+    background: #fff !important;
+    box-shadow: 2px 0 4px rgba(0, 0, 0, 0.08);
+  }
