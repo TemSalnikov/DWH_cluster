@@ -126,63 +126,64 @@ services:
     - ./config/users.xml:/etc/clickhouse-server/users.d/users.xml
     - ./log/clickhouse01:/var/log/clickhouse-server
     - ./data/clickhouse01:/var/lib/clickhouse
-  clickhouse02:
-    image: clickhouse/clickhouse-server:24.6.1
-    hostname: clickhouse02
-    container_name: clickhouse02
-    cpus: 2
-    ulimits:
-      nofile:
-        soft: 262144
-        hard: 262144
-    ports:
-    - 9002:9000
-    - 8124:8123
-    networks:
-      click_network: {}
-    volumes:
-    - ./config/clickhouse02:/etc/clickhouse-server/config.d
-    - ./config/users.xml:/etc/clickhouse-server/users.d/users.xml
-    - ./log/clickhouse02:/var/log/clickhouse-server
-    - ./data/clickhouse02:/var/lib/clickhouse
-  clickhouse03:
-    image: clickhouse/clickhouse-server:24.6.1
-    hostname: clickhouse03
-    container_name: clickhouse03
-    cpus: 2
-    ulimits:
-      nofile:
-        soft: 262144
-        hard: 262144
-    ports:
-    - 9003:9000
-    - 8125:8123
-    networks:
-      click_network: {}
-    volumes:
-    - ./config/clickhouse03:/etc/clickhouse-server/config.d
-    - ./config/users.xml:/etc/clickhouse-server/users.d/users.xml
-    - ./log/clickhouse03:/var/log/clickhouse-server
-    - ./data/clickhouse03:/var/lib/clickhouse
-  clickhouse04:
-    image: clickhouse/clickhouse-server:24.6.1
-    hostname: clickhouse03
-    container_name: clickhouse04
-    cpus: 2
-    ulimits:
-      nofile:
-        soft: 262144
-        hard: 262144
-    ports:
-    - 9004:9000
-    - 8126:8123
-    networks:
-      click_network: {}
-    volumes:
-    - ./config/clickhouse04:/etc/clickhouse-server/config.d
-    - ./config/users.xml:/etc/clickhouse-server/users.d/users.xml
-    - ./log/clickhouse04:/var/log/clickhouse-server
-    - ./data/clickhouse04:/var/lib/clickhouse
+  # Стенд, как прод: один рабочий узел clickhouse01.
+  # clickhouse02:
+  #   image: clickhouse/clickhouse-server:24.6.1
+  #   hostname: clickhouse02
+  #   container_name: clickhouse02
+  #   cpus: 2
+  #   ulimits:
+  #     nofile:
+  #       soft: 262144
+  #       hard: 262144
+  #   ports:
+  #   - 9002:9000
+  #   - 8124:8123
+  #   networks:
+  #     click_network: {}
+  #   volumes:
+  #   - ./config/clickhouse02:/etc/clickhouse-server/config.d
+  #   - ./config/users.xml:/etc/clickhouse-server/users.d/users.xml
+  #   - ./log/clickhouse02:/var/log/clickhouse-server
+  #   - ./data/clickhouse02:/var/lib/clickhouse
+  # clickhouse03:
+  #   image: clickhouse/clickhouse-server:24.6.1
+  #   hostname: clickhouse03
+  #   container_name: clickhouse03
+  #   cpus: 2
+  #   ulimits:
+  #     nofile:
+  #       soft: 262144
+  #       hard: 262144
+  #   ports:
+  #   - 9003:9000
+  #   - 8125:8123
+  #   networks:
+  #     click_network: {}
+  #   volumes:
+  #   - ./config/clickhouse03:/etc/clickhouse-server/config.d
+  #   - ./config/users.xml:/etc/clickhouse-server/users.d/users.xml
+  #   - ./log/clickhouse03:/var/log/clickhouse-server
+  #   - ./data/clickhouse03:/var/lib/clickhouse
+  # clickhouse04:
+  #   image: clickhouse/clickhouse-server:24.6.1
+  #   hostname: clickhouse03
+  #   container_name: clickhouse04
+  #   cpus: 2
+  #   ulimits:
+  #     nofile:
+  #       soft: 262144
+  #       hard: 262144
+  #   ports:
+  #   - 9004:9000
+  #   - 8126:8123
+  #   networks:
+  #     click_network: {}
+  #   volumes:
+  #   - ./config/clickhouse04:/etc/clickhouse-server/config.d
+  #   - ./config/users.xml:/etc/clickhouse-server/users.d/users.xml
+  #   - ./log/clickhouse04:/var/log/clickhouse-server
+  #   - ./data/clickhouse04:/var/lib/clickhouse
 
   haproxy:
     image: haproxy:latest
@@ -197,9 +198,9 @@ services:
       click_network: {}
     depends_on:
       - clickhouse01
-      - clickhouse02
-      - clickhouse03
-      - clickhouse04
+      # - clickhouse02
+      # - clickhouse03
+      # - clickhouse04
       # - kafka1
       # - kafka2
       # - kafka3
@@ -501,9 +502,9 @@ services:
       - postgres
       - redis
       - clickhouse01
-      - clickhouse02
-      - clickhouse03
-      - clickhouse04
+      # - clickhouse02
+      # - clickhouse03
+      # - clickhouse04
     environment:
       SUPERSET_CONFIG_PATH: /etc/superset/superset_config.py
     volumes:
