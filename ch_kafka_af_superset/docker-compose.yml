@@ -25,7 +25,7 @@ x-airflow-common:
     AIRFLOW__METRICS__STATSD_PREFIX: airflow
     AIRFLOW__SCHEDULER__LOG_RETENTION_DAYS: '180'
     _PIP_ADDITIONAL_REQUIREMENTS: "requests kafka-python-ng pandas cx_Oracle clickhouse-driver sqlalchemy pyarrow xlrd openpyxl oracledb clickhouse_driver python-calamine airflow-clickhouse-plugin pyodbc pymssql apache-airflow-providers-microsoft-mssql==3.7.2"
-    AIRFLOW_UID: 5000
+    AIRFLOW_UID: ${AIRFLOW_UID:-50000}
     AIRFLOW_GID: 0
   volumes:
     - ./airflow/dags:/opt/airflow/dags
@@ -122,8 +122,8 @@ services:
     networks:
       click_network: {}
     volumes:
-    - ./config/clickhouse01:/etc/clickhouse-server/config.d
-    - ./config/users.xml:/etc/clickhouse-server/users.d/users.xml
+    - ./config/clickhouse01/config.xml:/etc/clickhouse-server/config.xml
+    - ./config/users.xml:/etc/clickhouse-server/users.xml
     - ./log/clickhouse01:/var/log/clickhouse-server
     - ./data/clickhouse01:/var/lib/clickhouse
   # Стенд, как прод: один рабочий узел clickhouse01.
@@ -185,27 +185,6 @@ services:
   #   - ./log/clickhouse04:/var/log/clickhouse-server
   #   - ./data/clickhouse04:/var/lib/clickhouse
 
-  haproxy:
-    image: haproxy:latest
-    container_name: haproxy
-    ports:
-      - "8120:8123"  # Прокси для ClickHouse HTTP
-      - "9000:9000"  # Прокси для ClickHouse Native (опционально)
-      # - "9092:9092"  # Прокси для Kafka HTTP
-    volumes:
-      - ./config/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg
-    networks:
-      click_network: {}
-    depends_on:
-      - clickhouse01
-      # - clickhouse02
-      # - clickhouse03
-      # - clickhouse04
-      # - kafka1
-      # - kafka2
-      # - kafka3
-
-  
   kafka1:
     cpus: 0.7
     image: confluentinc/cp-server:7.7.1
@@ -472,11 +451,14 @@ services:
     volumes:
       - ./redis:/data
   postgres:
-    image: postgres
+    image: postgres:17.1
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "airflow"]
+      # TCP, не Unix-socket: на первом старте временный init-сервер слушает только socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
       interval: 5s
-      retries: 5
+      timeout: 5s
+      retries: 12
+      start_period: 40s
     restart: always
     ports:
       - 5432:5432
@@ -621,7 +603,7 @@ services:
           echo
           exit 1
         fi
-        if [[ -z "${AIRFLOW_UID}" ]]; then
+        if [[ -z "$${AIRFLOW_UID}" ]]; then
           echo
           echo -e "\033[1;33mWARNING!!!: AIRFLOW_UID not set!\e[0m"
           echo "If you are on Linux, you SHOULD follow the instructions below to set "
@@ -664,7 +646,8 @@ services:
           echo
         fi
         mkdir -p /sources/logs /sources/dags /sources/plugins
-        chown -R "${AIRFLOW_UID}:0" /sources/{logs,dags,plugins}
+        chown -R "$${AIRFLOW_UID}:0" /sources/{logs,dags,plugins}
+        chmod -R ug+rwx /sources/{logs,dags,plugins}
         exec /entrypoint airflow version
         pip install requests
         pip install deep-translatormc
@@ -749,70 +732,5 @@ services:
     networks:
       click_network: {}
 
-  prometheus:
-    image: prom/prometheus:v2.51.2
-    hostname: prometheus
-    container_name: prometheus
-    command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.path=/prometheus'
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./data/prometheus:/prometheus
-    restart: always
-    depends_on:
-      - statsd-exporter
-    networks:
-      click_network: {}
 
-  grafana:
-    image: grafana/grafana:10.4.2
-    hostname: grafana
-    container_name: grafana
-    ports:
-      - "3000:3000"
-    environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
-      GF_USERS_ALLOW_SIGN_UP: 'false'
-      GF_INSTALL_PLUGINS: grafana-clickhouse-datasource
-    volumes:
-      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./config/grafana/dashboards:/etc/grafana/dashboards:ro
-      - ./data/grafana:/var/lib/grafana
-    restart: always
-    depends_on:
-      - prometheus
-    networks:
-      click_network: {}
-
-  export-service:
-    build:
-      context: ./export_service
-      dockerfile: Dockerfile
-    image: dwh-export-service:local
-    hostname: export-service
-    container_name: export-service
-    restart: always
-    ports:
-      - "${EXPORT_SERVICE_PORT:-8099}:8099"
-    env_file:
-      - ./export_service/.env
-    environment:
-      SUPERSET_URL: ${SUPERSET_URL:-http://superset:8088}
-      CLICKHOUSE_HOST: ${CLICKHOUSE_HOST:-clickhouse01}
-      CLICKHOUSE_PORT: ${CLICKHOUSE_PORT:-8123}
-      MANIFESTS_DIR: /app/manifests
-      EXPORT_DIR: /data/exports
-      DRY_RUN: ${DRY_RUN:-false}
-    volumes:
-      - ./export_service/manifests:/app/manifests
-      - ./export_service/data/exports:/data/exports
-    depends_on:
-      - clickhouse01
-      - superset
-    networks:
-      click_network: {}
 
