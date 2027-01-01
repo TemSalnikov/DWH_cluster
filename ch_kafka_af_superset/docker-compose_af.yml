@@ -313,7 +313,10 @@ services:
       click_network: {}
   
   superset2:
-    image: temsalnikov/superset:1.0.0
+    build:
+      context: ./superset
+      dockerfile: Dockerfile
+    image: dwh/superset:6.1.0
     hostname: superset2
     container_name: superset2
     cpus: 10

@@ -45,27 +45,49 @@ EXTRA_CATEGORICAL_COLOR_SCHEMES = [
     }
 ]
 
-
-
-THEME_OVERRIDES = {
-    "mainColor": "#f7403a",
-    "colors": {
-        "primary": {
-            "base": "#f7403a"
-        }
-    }
-}
-
 APP_ICON = "/static/assets/images/my_logo.png"
+
+# Superset 6 uses Ant Design theme tokens instead of THEME_OVERRIDES.
+THEME_DEFAULT = {
+    "token": {
+        "brandAppName": "Superset",
+        "brandLogoAlt": "AltaiVit",
+        "brandLogoUrl": APP_ICON,
+        "brandLogoMargin": "18px 0",
+        "brandLogoHref": "/",
+        "brandLogoHeight": "24px",
+        "brandSpinnerUrl": None,
+        "brandSpinnerSvg": None,
+        "colorPrimary": "#f7403a",
+        "colorLink": "#f7403a",
+        "colorError": "#e04355",
+        "colorWarning": "#fcc700",
+        "colorSuccess": "#5ac189",
+        "colorInfo": "#66bcfe",
+        "fontUrls": [],
+        "fontFamily": "Inter, Helvetica, Arial, sans-serif",
+        "fontFamilyCode": "'IBM Plex Mono', 'Courier New', monospace",
+        "transitionTiming": 0.3,
+        "brandIconMaxWidth": 37,
+        "fontSizeXS": "8",
+        "fontSizeXXL": "28",
+        "fontWeightNormal": "400",
+        "fontWeightLight": "300",
+        "fontWeightStrong": "500",
+        "fontWeightBold": "700",
+        "colorEditorSelection": "#fff5cf",
+    },
+    "algorithm": "default",
+}
 
 # Установка русского языка в качестве языка по умолчанию
 BABEL_DEFAULT_LOCALE = "ru"
 
-CSV_DELIMITER = ';'
+# CSV_DELIMITER was removed; 6.x reads separator from CSV_EXPORT.
+CSV_EXPORT = {"encoding": "utf-8-sig", "sep": ";"}
 
 # Конфигурация базы данных
 DATAABASE_POOL_SIZE = 10
 DATABASE_POOL_RECYCLE = 3600
 DATABASE_ENGINE_POOL_TIMEOUT = 300
 DATABASE_ENGINE_POOL_RECYCLE = 3600
-

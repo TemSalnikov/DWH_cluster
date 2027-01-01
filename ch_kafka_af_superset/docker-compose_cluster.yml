@@ -437,7 +437,10 @@ services:
   
   superset:
     # image: temsalnikov/superset:1.0.0
-    image: apache/superset:4.1.2
+    build:
+      context: ./superset
+      dockerfile: Dockerfile
+    image: dwh/superset:6.1.0
     hostname: superset
     container_name: superset
     cpus: 3
